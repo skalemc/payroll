@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SG Payroll System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --dark-blue:#1F3864; --mid-blue:#2E75B6; --pale-blue:#DEEAF1;
+    --light-blue:#EBF3FB; --green:#1E6B3C; --light-green:#E2EFDA;
+    --amber:#FFC000; --light-amber:#FFF9E6; --red:#C00000;
+    --light-red:#FCE4D6; --grey:#F5F5F5; --border:#D0D0D0;
+    --text:#1A1A1A; --subtext:#555;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Segoe UI',Arial,sans-serif; background:#f0f4f8; color:var(--text); font-size:14px; }
+
+  /* ── Layout ── */
+  .app { display:flex; min-height:100vh; }
+  .sidebar { width:220px; background:var(--dark-blue); color:#fff; flex-shrink:0; display:flex; flex-direction:column; }
+  .sidebar-logo { padding:20px 16px 14px; border-bottom:1px solid rgba(255,255,255,0.15); }
+  .sidebar-logo h1 { font-size:16px; font-weight:700; line-height:1.3; }
+  .sidebar-logo p { font-size:11px; opacity:.65; margin-top:3px; }
+  .nav-section { padding:12px 0 4px; }
+  .nav-label { font-size:10px; text-transform:uppercase; letter-spacing:.08em; opacity:.5; padding:0 16px 6px; }
+  .nav-item { display:flex; align-items:center; gap:10px; padding:9px 16px; cursor:pointer; font-size:13px; transition:background .15s; border-left:3px solid transparent; }
+  .nav-item:hover { background:rgba(255,255,255,.08); }
+  .nav-item.active { background:rgba(255,255,255,.13); border-left-color:var(--amber); font-weight:600; }
+  .nav-icon { font-size:16px; width:20px; text-align:center; }
+  .main { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+  .topbar { background:#fff; border-bottom:1px solid var(--border); padding:12px 24px; display:flex; align-items:center; justify-content:space-between; }
+  .topbar h2 { font-size:18px; font-weight:700; color:var(--dark-blue); }
+  .topbar-right { display:flex; gap:10px; align-items:center; }
+  .content { flex:1; overflow-y:auto; padding:24px; }
+
+  /* ── Cards ── */
+  .card { background:#fff; border-radius:8px; border:1px solid var(--border); padding:20px; margin-bottom:20px; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  .card-title { font-size:14px; font-weight:700; color:var(--dark-blue); margin-bottom:16px; padding-bottom:10px; border-bottom:2px solid var(--pale-blue); display:flex; align-items:center; gap:8px; }
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+  .grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+
+  /* ── Form ── */
+  .form-group { display:flex; flex-direction:column; gap:5px; }
+  .form-group label { font-size:12px; font-weight:600; color:var(--subtext); text-transform:uppercase; letter-spacing:.04em; }
+  .form-group input, .form-group select { padding:8px 10px; border:1px solid var(--border); border-radius:5px; font-size:13px; background:#fff; transition:border .15s; }
+  .form-group input:focus, .form-group select:focus { outline:none; border-color:var(--mid-blue); box-shadow:0 0 0 3px rgba(46,117,182,.1); }
+  .form-group input[readonly] { background:var(--grey); color:var(--subtext); }
+
+  /* ── Buttons ── */
+  .btn { padding:8px 16px; border:none; border-radius:5px; font-size:13px; font-weight:600; cursor:pointer; transition:all .15s; display:inline-flex; align-items:center; gap:6px; }
+  .btn-primary { background:var(--mid-blue); color:#fff; }
+  .btn-primary:hover { background:#1a5fa3; }
+  .btn-success { background:var(--green); color:#fff; }
+  .btn-success:hover { background:#155230; }
+  .btn-amber { background:var(--amber); color:#1a1a1a; }
+  .btn-amber:hover { background:#e0a800; }
+  .btn-danger { background:var(--red); color:#fff; }
+  .btn-danger:hover { background:#a00000; }
+  .btn-outline { background:#fff; color:var(--mid-blue); border:1.5px solid var(--mid-blue); }
+  .btn-outline:hover { background:var(--pale-blue); }
+  .btn-sm { padding:5px 11px; font-size:12px; }
+
+  /* ── Table ── */
+  .tbl-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { background:var(--dark-blue); color:#fff; padding:9px 12px; text-align:left; font-weight:600; font-size:12px; white-space:nowrap; }
+  td { padding:8px 12px; border-bottom:1px solid #eee; vertical-align:middle; }
+  tr:hover td { background:var(--light-blue); }
+  tr:nth-child(even) td { background:#fafbfd; }
+  tr:nth-child(even):hover td { background:var(--light-blue); }
+  .badge { display:inline-block; padding:3px 8px; border-radius:12px; font-size:11px; font-weight:600; }
+  .badge-green { background:var(--light-green); color:var(--dark-green); }
+  .badge-amber { background:#FFF3CD; color:#856404; }
+  .badge-red { background:var(--light-red); color:var(--red); }
+  .badge-blue { background:var(--pale-blue); color:var(--dark-blue); }
+
+  /* ── KPI tiles ── */
+  .kpi { background:#fff; border-radius:8px; border:1px solid var(--border); padding:16px 20px; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  .kpi-label { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--subtext); font-weight:600; }
+  .kpi-value { font-size:26px; font-weight:700; color:var(--dark-blue); margin-top:4px; }
+  .kpi-sub { font-size:12px; color:var(--subtext); margin-top:2px; }
+
+  /* ── Tabs ── */
+  .tabs { display:flex; gap:2px; border-bottom:2px solid var(--border); margin-bottom:20px; }
+  .tab { padding:8px 18px; cursor:pointer; font-size:13px; font-weight:600; color:var(--subtext); border-bottom:3px solid transparent; margin-bottom:-2px; transition:all .15s; }
+  .tab.active { color:var(--mid-blue); border-bottom-color:var(--mid-blue); }
+  .tab:hover { color:var(--mid-blue); }
+
+  /* ── CPF highlight box ── */
+  .info-box { background:var(--pale-blue); border-left:4px solid var(--mid-blue); padding:12px 16px; border-radius:0 6px 6px 0; font-size:13px; margin-bottom:16px; }
+  .info-box.green { background:var(--light-green); border-left-color:var(--green); }
+  .info-box.amber { background:var(--light-amber); border-left-color:var(--amber); }
+
+  /* ── Payslip preview ── */
+  .payslip { max-width:640px; margin:0 auto; background:#fff; border:1px solid #ccc; padding:32px; font-size:13px; }
+  .payslip-header { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid var(--dark-blue); padding-bottom:16px; margin-bottom:16px; }
+  .payslip-company { font-size:18px; font-weight:700; color:var(--dark-blue); }
+  .payslip-title { font-size:22px; font-weight:700; color:var(--dark-blue); text-align:right; }
+  .payslip-section { margin-bottom:14px; }
+  .payslip-section-title { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; background:var(--dark-blue); color:#fff; padding:5px 10px; margin-bottom:0; }
+  .payslip-row { display:flex; justify-content:space-between; padding:5px 10px; border-bottom:1px solid #eee; }
+  .payslip-row:last-child { border-bottom:none; }
+  .payslip-total { display:flex; justify-content:space-between; padding:8px 10px; background:var(--dark-blue); color:#fff; font-weight:700; font-size:14px; margin-top:4px; }
+  .payslip-net { display:flex; justify-content:space-between; padding:10px 10px; background:var(--amber); color:#1a1a1a; font-weight:700; font-size:16px; }
+
+  /* ── Modal ── */
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:100; align-items:center; justify-content:center; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:#fff; border-radius:10px; padding:28px; width:90%; max-width:560px; max-height:90vh; overflow-y:auto; box-shadow:0 8px 40px rgba(0,0,0,.2); }
+  .modal-title { font-size:16px; font-weight:700; color:var(--dark-blue); margin-bottom:20px; }
+  .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; }
+
+  /* ── Misc ── */
+  .section-hidden { display:none; }
+  .text-right { text-align:right; }
+  .text-center { text-align:center; }
+  .mt-16 { margin-top:16px; }
+  .gap-8 { gap:8px; }
+  .flex { display:flex; }
+  .flex-end { justify-content:flex-end; }
+  .amount { font-weight:600; font-family:'Courier New',monospace; }
+  .amount-red { color:var(--red); }
+  .amount-green { color:var(--green); }
+  .divider { border:none; border-top:1px solid var(--border); margin:16px 0; }
+  @media(max-width:768px){
+    .sidebar{width:60px;} .nav-item span{display:none;} .nav-label{display:none;}
+    .grid-2,.grid-3,.grid-4{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ── SIDEBAR ── -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <h1>🇸🇬 SG Payroll</h1>
+    <p>Singapore Compliant</p>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Main</div>
+    <div class="nav-item active" onclick="showPage('dashboard',this)" data-page="dashboard"><span class="nav-icon">📊</span><span>Dashboard</span></div>
+    <div class="nav-item" onclick="showPage('employees',this)" data-page="employees"><span class="nav-icon">👥</span><span>Employees</span></div>
+    <div class="nav-item" onclick="showPage('payroll',this)" data-page="payroll"><span class="nav-icon">💰</span><span>Run Payroll</span></div>
+    <div class="nav-item" onclick="showPage('payslips',this)" data-page="payslips"><span class="nav-icon">🧾</span><span>Payslips</span></div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Tracking</div>
+    <div class="nav-item" onclick="showPage('leave',this)" data-page="leave"><span class="nav-icon">🏖️</span><span>Leave</span></div>
+    <div class="nav-item" onclick="showPage('expenses',this)" data-page="expenses"><span class="nav-icon">🧾</span><span>Expenses</span></div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Settings</div>
+    <div class="nav-item" onclick="showPage('cpf',this)" data-page="cpf"><span class="nav-icon">⚙️</span><span>CPF Rates</span></div>
+    <div class="nav-item" onclick="showPage('company',this)" data-page="company"><span class="nav-icon">🏢</span><span>Company</span></div>
+  </div>
+</nav>
+
+<!-- ── MAIN ── -->
+<div class="main">
+<div class="topbar">
+  <h2 id="page-title">Dashboard</h2>
+  <div class="topbar-right">
+    <span style="font-size:12px;color:var(--subtext)" id="topbar-period"></span>
+  </div>
+</div>
+<div class="content" id="content">
+
+<!-- ════════════════ DASHBOARD ════════════════ -->
+<div id="page-dashboard">
+  <div class="grid-4" style="margin-bottom:20px">
+    <div class="kpi"><div class="kpi-label">Employees</div><div class="kpi-value" id="kpi-emp">0</div><div class="kpi-sub">Active</div></div>
+    <div class="kpi"><div class="kpi-label">Gross Payroll</div><div class="kpi-value" id="kpi-gross">$0</div><div class="kpi-sub">This month</div></div>
+    <div class="kpi"><div class="kpi-label">CPF (Employer)</div><div class="kpi-value" id="kpi-cpf-er">$0</div><div class="kpi-sub">To contribute</div></div>
+    <div class="kpi"><div class="kpi-label">Total Cost</div><div class="kpi-value" id="kpi-total">$0</div><div class="kpi-sub">Employer total</div></div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">📋 Recent Payroll Runs</div>
+      <div id="dash-payroll-list"><p style="color:var(--subtext);font-size:13px">No payroll runs yet. Go to Run Payroll to get started.</p></div>
+    </div>
+    <div class="card">
+      <div class="card-title">⚠️ Pending Actions</div>
+      <div id="dash-actions"><p style="color:var(--subtext);font-size:13px">All clear.</p></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">📌 CPF Quick Reference <span id="dash-rate-year" style="font-weight:400;font-size:12px;color:var(--subtext)"></span></div>
+    <div class="info-box amber" style="margin-bottom:12px">⚠️ <strong>Rates auto-selected by payroll year.</strong> Source: CPF Board official tables. 2026 rates effective 1 Jan 2026. Update in ⚙️ CPF Rates if CPF Board announces further changes.</div>
+    <div class="grid-3" style="gap:12px" id="dash-cpf-grid"></div>
+  </div>
+</div>
+
+<!-- ════════════════ EMPLOYEES ════════════════ -->
+<div id="page-employees" class="section-hidden">
+  <div style="display:flex;justify-content:flex-end;margin-bottom:16px">
+    <button class="btn btn-primary" onclick="openEmpModal()">＋ Add Employee</button>
+  </div>
+  <div class="card">
+    <div class="card-title">👥 Employee List</div>
+    <div class="tbl-wrap">
+      <table id="emp-table">
+        <thead><tr>
+          <th>ID</th><th>Name</th><th>NRIC/FIN</th><th>Nationality</th><th>Age</th>
+          <th>CPF Category</th><th>Basic Salary</th><th>Fixed Allow.</th><th>Gross OW</th>
+          <th>Status</th><th>Actions</th>
+        </tr></thead>
+        <tbody id="emp-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ RUN PAYROLL ════════════════ -->
+<div id="page-payroll" class="section-hidden">
+  <div class="card">
+    <div class="card-title">⚙️ Payroll Period</div>
+    <div class="grid-3">
+      <div class="form-group">
+        <label>Month</label>
+        <select id="pay-month">
+          <option value="1">January</option><option value="2">February</option>
+          <option value="3">March</option><option value="4">April</option>
+          <option value="5">May</option><option value="6">June</option>
+          <option value="7">July</option><option value="8">August</option>
+          <option value="9">September</option><option value="10">October</option>
+          <option value="11">November</option><option value="12">December</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Year</label>
+        <input type="number" id="pay-year" value="2025"/>
+      </div>
+      <div class="form-group">
+        <label>Working Days This Month</label>
+        <input type="number" id="pay-workdays" value="22"/>
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <button class="btn btn-primary" onclick="loadPayrollTable()">Load Employees →</button>
+    </div>
+  </div>
+
+  <div id="payroll-table-section" class="section-hidden">
+    <div class="info-box green" id="payroll-rate-banner" style="margin-bottom:10px"></div>
+    <div class="info-box amber">
+      <strong>Instructions:</strong> Enter unpaid leave days, additional wages (bonuses/AWS), expense reimbursements, and any other deductions for each employee. CPF and SDL are calculated automatically using the correct rate set for the payroll year.
+    </div>
+    <div class="card">
+      <div class="card-title">💰 Payroll Input</div>
+      <div class="tbl-wrap">
+        <table id="payroll-input-table">
+          <thead><tr>
+            <th>Employee</th>
+            <th>Basic Salary</th>
+            <th>Fixed Allow.</th>
+            <th>Unpaid Leave Days</th>
+            <th>Add. Wages (Bonus)</th>
+            <th>Expense Reimb.</th>
+            <th>Other Deduction</th>
+            <th>Gross OW</th>
+            <th>EE CPF</th>
+            <th>ER CPF</th>
+            <th>SDL</th>
+            <th>Net Pay</th>
+          </tr></thead>
+          <tbody id="payroll-input-tbody"></tbody>
+          <tfoot id="payroll-tfoot"></tfoot>
+        </table>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+        <button class="btn btn-success" onclick="finalisePayroll()">✔ Finalise & Save Payroll</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ PAYSLIPS ════════════════ -->
+<div id="page-payslips" class="section-hidden">
+  <div class="card">
+    <div class="card-title">🧾 Generate Payslip</div>
+    <div class="grid-3">
+      <div class="form-group">
+        <label>Employee</label>
+        <select id="slip-emp"></select>
+      </div>
+      <div class="form-group">
+        <label>Month</label>
+        <select id="slip-month">
+          <option value="1">January</option><option value="2">February</option>
+          <option value="3">March</option><option value="4">April</option>
+          <option value="5">May</option><option value="6">June</option>
+          <option value="7">July</option><option value="8">August</option>
+          <option value="9">September</option><option value="10">October</option>
+          <option value="11">November</option><option value="12">December</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Year</label>
+        <input type="number" id="slip-year" value="2025"/>
+      </div>
+    </div>
+    <button class="btn btn-primary mt-16" onclick="generatePayslip()">Generate Payslip</button>
+  </div>
+  <div id="payslip-output"></div>
+</div>
+
+<!-- ════════════════ LEAVE ════════════════ -->
+<div id="page-leave" class="section-hidden">
+  <div style="display:flex;justify-content:flex-end;margin-bottom:16px">
+    <button class="btn btn-primary" onclick="openLeaveModal()">＋ Record Leave</button>
+  </div>
+  <div class="card">
+    <div class="card-title">🏖️ Leave Balances <span style="font-weight:400;font-size:12px;color:var(--subtext)">— current year</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Employee</th><th>Annual Leave Entitlement</th><th>AL Taken</th><th>AL Balance</th>
+          <th>Sick Leave Entitlement</th><th>SL Taken</th><th>SL Balance</th>
+        </tr></thead>
+        <tbody id="leave-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">📋 Leave History</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Date Recorded</th><th>Employee</th><th>Leave Type</th><th>Days</th><th>Start Date</th><th>End Date</th><th>Paid/Unpaid</th><th>Notes</th>
+        </tr></thead>
+        <tbody id="leave-history-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ EXPENSES ════════════════ -->
+<div id="page-expenses" class="section-hidden">
+  <div style="display:flex;justify-content:flex-end;margin-bottom:16px">
+    <button class="btn btn-primary" onclick="openExpenseModal()">＋ Add Expense Claim</button>
+  </div>
+  <div class="card">
+    <div class="card-title">🧾 Expense Claims</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Date</th><th>Employee</th><th>Category</th><th>Description</th><th>Amount</th><th>Status</th><th>Actions</th>
+        </tr></thead>
+        <tbody id="exp-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ CPF RATES ════════════════ -->
+<div id="page-cpf" class="section-hidden">
+  <div class="info-box">
+    <strong>Rates auto-loaded from built-in tables.</strong> 2025 rates apply to payroll year 2025. 2026 rates (OW ceiling $8,000) apply to payroll year 2026 onwards. If CPF Board announces further changes, update the override below — it will take precedence over built-in rates.
+    Source: <a href="https://www.cpf.gov.sg/employer/employer-obligations/how-much-cpf-contributions-to-pay" target="_blank" style="color:var(--mid-blue)">CPF Board official website ↗</a>
+  </div>
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title">📅 Select Payroll Year to View / Override</div>
+    <div class="grid-2" style="max-width:400px">
+      <div class="form-group">
+        <label>Year</label>
+        <select id="cpf-year-sel" onchange="renderCPFPage()">
+          <option value="2025">2025</option>
+          <option value="2026" selected>2026</option>
+          <option value="2027">2027</option>
+        </select>
+      </div>
+      <div class="form-group" style="justify-content:flex-end;padding-top:20px">
+        <div id="cpf-active-info" style="font-size:12px;color:var(--green);font-weight:600;padding-top:8px"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">⚙️ CPF Contribution Rates <span style="font-size:11px;font-weight:400;color:var(--subtext)">(employees earning &gt;$750/mth — SC & SPR 3rd year onwards)</span></div>
+    <div class="tbl-wrap">
+      <table id="cpf-table">
+        <thead><tr><th>Age Group</th><th>Employee Rate (%)</th><th>Employer Rate (%)</th><th>Total (%)</th><th>Applies To</th></tr></thead>
+        <tbody id="cpf-tbody"></tbody>
+      </table>
+    </div>
+    <button class="btn btn-success mt-16" onclick="saveCPFRates()">💾 Save Rates</button>
+  </div>
+  <div class="card">
+    <div class="card-title">📋 Other Statutory Parameters</div>
+    <div class="grid-2">
+      <div class="form-group"><label>OW Ceiling ($/month)</label><input type="number" id="ow-ceiling" value="8000"/></div>
+      <div class="form-group"><label>AW Ceiling ($/year)</label><input type="number" id="aw-ceiling" value="102000"/></div>
+      <div class="form-group"><label>SDL Rate (%)</label><input type="number" id="sdl-rate" value="0.25" step="0.01"/></div>
+      <div class="form-group"><label>SDL Min ($/month)</label><input type="number" id="sdl-min" value="2"/></div>
+      <div class="form-group"><label>SDL Max ($/month)</label><input type="number" id="sdl-max" value="11.25"/></div>
+    </div>
+    <button class="btn btn-success mt-16" onclick="saveStatParams()">💾 Save Parameters</button>
+  </div>
+</div>
+
+<!-- ════════════════ COMPANY ════════════════ -->
+<div id="page-company" class="section-hidden">
+  <div class="card">
+    <div class="card-title">🏢 Company Details</div>
+    <div class="grid-2">
+      <div class="form-group"><label>Company Name</label><input type="text" id="co-name" placeholder="Acme Pte. Ltd."/></div>
+      <div class="form-group"><label>UEN</label><input type="text" id="co-uen" placeholder="202312345A"/></div>
+      <div class="form-group"><label>Address</label><input type="text" id="co-address" placeholder="1 Business Park, Singapore 123456"/></div>
+      <div class="form-group"><label>Contact Email</label><input type="email" id="co-email" placeholder="payroll@company.com"/></div>
+    </div>
+    <button class="btn btn-success mt-16" onclick="saveCompany()">💾 Save Company Details</button>
+  </div>
+</div>
+
+</div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /app -->
+
+<!-- ════════ MODALS ════════ -->
+
+<!-- Add Employee -->
+<div class="modal-overlay" id="modal-emp">
+  <div class="modal">
+    <div class="modal-title">👤 Add / Edit Employee</div>
+    <input type="hidden" id="emp-edit-id"/>
+    <div class="grid-2" style="gap:12px">
+      <div class="form-group"><label>Employee ID</label><input id="f-empid" placeholder="E001"/></div>
+      <div class="form-group"><label>Full Name</label><input id="f-name" placeholder="Tan Ah Kow"/></div>
+      <div class="form-group"><label>NRIC / FIN</label><input id="f-nric" placeholder="S1234567A"/></div>
+      <div class="form-group">
+        <label>Nationality</label>
+        <select id="f-nat">
+          <option>Singapore Citizen</option><option>Singapore PR</option>
+          <option>Malaysia</option><option>China</option><option>India</option>
+          <option>Philippines</option><option>Others</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Date of Birth</label><input type="date" id="f-dob"/></div>
+      <div class="form-group"><label>Department</label><input id="f-dept" placeholder="Finance"/></div>
+      <div class="form-group"><label>Job Title</label><input id="f-title" placeholder="Accountant"/></div>
+      <div class="form-group">
+        <label>Employment Type</label>
+        <select id="f-etype"><option>Full-Time</option><option>Part-Time</option><option>Contract</option></select>
+      </div>
+      <div class="form-group"><label>Start Date</label><input type="date" id="f-start"/></div>
+      <div class="form-group"><label>Basic Salary ($)</label><input type="number" id="f-salary" placeholder="3500"/></div>
+      <div class="form-group"><label>Fixed Allowance ($)</label><input type="number" id="f-allowance" value="0"/></div>
+      <div class="form-group"><label>Annual Leave (days)</label><input type="number" id="f-al" value="14"/></div>
+      <div class="form-group"><label>Sick Leave (days)</label><input type="number" id="f-sl" value="14"/></div>
+      <div class="form-group"><label>Bank Name</label><input id="f-bank" placeholder="DBS"/></div>
+      <div class="form-group"><label>Bank Account No.</label><input id="f-bankno" placeholder="1234567890"/></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-emp')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEmployee()">Save Employee</button>
+    </div>
+  </div>
+</div>
+
+<!-- Record Leave -->
+<div class="modal-overlay" id="modal-leave">
+  <div class="modal">
+    <div class="modal-title">🏖️ Record Leave</div>
+    <div class="grid-2" style="gap:12px">
+      <div class="form-group"><label>Employee</label><select id="lv-emp"></select></div>
+      <div class="form-group"><label>Leave Type</label>
+        <select id="lv-type">
+          <option>Annual Leave</option><option>Sick Leave</option><option>Childcare Leave</option>
+          <option>Maternity Leave</option><option>Paternity Leave</option><option>Unpaid Leave</option>
+          <option>Others</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Start Date</label><input type="date" id="lv-start"/></div>
+      <div class="form-group"><label>End Date</label><input type="date" id="lv-end"/></div>
+      <div class="form-group"><label>No. of Days</label><input type="number" id="lv-days" min="0.5" step="0.5"/></div>
+      <div class="form-group"><label>Paid / Unpaid</label>
+        <select id="lv-paid"><option>Paid</option><option>Unpaid</option></select>
+      </div>
+      <div class="form-group" style="grid-column:1/-1"><label>Notes</label><input id="lv-notes" placeholder="e.g. MC submitted"/></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-leave')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveLeave()">Save Leave</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Expense -->
+<div class="modal-overlay" id="modal-expense">
+  <div class="modal">
+    <div class="modal-title">🧾 Expense Claim</div>
+    <div class="grid-2" style="gap:12px">
+      <div class="form-group"><label>Employee</label><select id="ex-emp"></select></div>
+      <div class="form-group"><label>Date</label><input type="date" id="ex-date"/></div>
+      <div class="form-group"><label>Category</label>
+        <select id="ex-cat">
+          <option>Transport</option><option>Meals</option><option>Accommodation</option>
+          <option>Client Entertainment</option><option>Medical</option><option>Training</option><option>Others</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Amount ($)</label><input type="number" id="ex-amount" step="0.01"/></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Description</label><input id="ex-desc" placeholder="Brief description"/></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-expense')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveExpense()">Save Claim</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ════════════════════════════════════════════════════════════
+// DATA STORE  (localStorage persistence)
+// ════════════════════════════════════════════════════════════
+const LS = {
+  get: k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){return null;} },
+  set: (k,v) => localStorage.setItem(k, JSON.stringify(v)),
+};
+
+function getData(key, def){ return LS.get(key) ?? def; }
+function setData(key, val){ LS.set(key, val); }
+
+// ── CPF Rate Tables (official CPF Board rates) ──────────────────────────────
+// Rates for employees earning >$750/month (SC & SPR from 3rd year)
+// Source: CPF Board official contribution rate tables
+
+const CPF_RATES_2025 = [
+  // Effective 1 Jan 2025 — OW ceiling $7,400
+  { age:"≤55 years",   ee:20,   er:17,   note:"SC & PR ≥3rd yr" },
+  { age:"55–60 years", ee:17,   er:15.5, note:"SC & PR ≥3rd yr" },  // +1% EE, +0.5% ER vs 2024
+  { age:"60–65 years", ee:11.5, er:12,   note:"SC & PR ≥3rd yr" },  // +1% EE, +0.5% ER vs 2024
+  { age:"65–70 years", ee:7.5,  er:9,    note:"SC & PR ≥3rd yr" },
+  { age:">70 years",   ee:5,    er:7.5,  note:"SC & PR ≥3rd yr" },
+];
+const CPF_PARAMS_2025 = { owCeiling:7400, awCeiling:102000, sdlRate:0.25, sdlMin:2, sdlMax:11.25 };
+
+const CPF_RATES_2026 = [
+  // Effective 1 Jan 2026 — OW ceiling $8,000
+  { age:"≤55 years",   ee:20,   er:17,   note:"SC & PR ≥3rd yr" },
+  { age:"55–60 years", ee:18,   er:16,   note:"SC & PR ≥3rd yr" },  // +1% EE, +0.5% ER vs 2025
+  { age:"60–65 years", ee:12.5, er:12.5, note:"SC & PR ≥3rd yr" },  // +1% EE, +0.5% ER vs 2025
+  { age:"65–70 years", ee:7.5,  er:9,    note:"SC & PR ≥3rd yr" },  // unchanged
+  { age:">70 years",   ee:5,    er:7.5,  note:"SC & PR ≥3rd yr" },  // unchanged
+];
+const CPF_PARAMS_2026 = { owCeiling:8000, awCeiling:102000, sdlRate:0.25, sdlMin:2, sdlMax:11.25 };
+
+// Returns rate table and params for a given payroll year
+function getRatesForYear(year) {
+  const yr = parseInt(year) || new Date().getFullYear();
+  if (yr >= 2026) return { rates: CPF_RATES_2026, params: CPF_PARAMS_2026, label:"2026 (eff. 1 Jan 2026)" };
+  return { rates: CPF_RATES_2025, params: CPF_PARAMS_2025, label:"2025 (eff. 1 Jan 2025)" };
+}
+
+// Allow manual override stored in localStorage (for future CPF changes)
+function getCPFRates(year){ 
+  const override = getData('cpf_rates_override_' + year, null);
+  return override || getRatesForYear(year).rates;
+}
+function getParams(year){ 
+  const override = getData('stat_params_override_' + year, null);
+  return override || getRatesForYear(year).params;
+}
+function getEmployees(){ return getData('employees', []); }
+function getPayrollRuns(){ return getData('payroll_runs', []); }
+function getLeave(){ return getData('leave_records', []); }
+function getExpenses(){ return getData('expenses', []); }
+function getCompany(){ return getData('company', { name:'Your Company Pte. Ltd.', uen:'', address:'', email:'' }); }
+
+// ════════════════════════════════════════════════════════════
+// CPF CALCULATION ENGINE
+// ════════════════════════════════════════════════════════════
+function calcAge(dob){
+  if(!dob) return null;
+  const d = new Date(dob), today = new Date();
+  let age = today.getFullYear() - d.getFullYear();
+  if(today < new Date(today.getFullYear(), d.getMonth(), d.getDate())) age--;
+  return age;
+}
+
+function getCPFBand(age, year){
+  const rates = getCPFRates(year);
+  if(age <= 55) return rates[0];
+  if(age <= 60) return rates[1];
+  if(age <= 65) return rates[2];
+  if(age <= 70) return rates[3];
+  return rates[4];
+}
+
+function isCPFApplicable(nat){ return nat==='Singapore Citizen'||nat==='Singapore PR'; }
+
+function calcCPF(emp, grossOW, additionalWages=0, year=null){
+  const yr = year || new Date().getFullYear();
+  const p = getParams(yr);
+  if(!isCPFApplicable(emp.nationality)) return { ee:0, er:0, total:0 };
+  const age = calcAge(emp.dob);
+  if(!age) return { ee:0, er:0, total:0 };
+  const band = getCPFBand(age, yr);
+
+  // CPF Board rounding rules:
+  // Total CPF = round to nearest dollar (≥50c rounds up)
+  // EE share = round DOWN to nearest dollar
+  // ER share = Total - EE
+
+  // Ordinary Wages – cap at OW Ceiling
+  const cappedOW = Math.min(grossOW, p.owCeiling);
+  const totalRateOW = (band.ee + band.er) / 100;
+  const eeRateOW = band.ee / 100;
+  const totalOW = Math.round(cappedOW * totalRateOW);  // nearest dollar
+  const eeOW = Math.floor(cappedOW * eeRateOW);         // round down
+  const erOW = totalOW - eeOW;
+
+  // Additional Wages
+  let eeAW = 0, erAW = 0;
+  if (additionalWages > 0) {
+    const totalAW = Math.round(additionalWages * totalRateOW);
+    eeAW = Math.floor(additionalWages * eeRateOW);
+    erAW = totalAW - eeAW;
+  }
+
+  return { ee: eeOW + eeAW, er: erOW + erAW, total: (totalOW + Math.round(additionalWages * totalRateOW)), eeOW, erOW, eeAW, erAW };
+}
+
+function calcSDL(grossWages, year=null){
+  const p = getParams(year || new Date().getFullYear());
+  const raw = grossWages * (p.sdlRate/100);
+  return Math.min(Math.max(raw, p.sdlMin), p.sdlMax);
+}
+
+// ════════════════════════════════════════════════════════════
+// PAGE ROUTING
+// ════════════════════════════════════════════════════════════
+const PAGE_TITLES = {
+  dashboard:'Dashboard', employees:'Employees', payroll:'Run Payroll',
+  payslips:'Payslips', leave:'Leave Tracker', expenses:'Expense Claims',
+  cpf:'CPF Rates & Parameters', company:'Company Settings'
+};
+
+function showPage(id, el){
+  document.querySelectorAll('[id^="page-"]').forEach(p=>p.classList.add('section-hidden'));
+  document.getElementById('page-'+id).classList.remove('section-hidden');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  if(el) el.classList.add('active'); else { var nav=document.querySelector('.nav-item[data-page="'+id+'"]'); if(nav) nav.classList.add('active'); }
+  document.getElementById('page-title').textContent = PAGE_TITLES[id]||id;
+  if(id==='dashboard') refreshDashboard();
+  if(id==='employees') renderEmployees();
+  if(id==='leave') renderLeave();
+  if(id==='expenses') renderExpenses();
+  if(id==='cpf') renderCPFPage();
+  if(id==='company') loadCompanyForm();
+  if(id==='payslips') populatePayslipSelects();
+}
+
+// ════════════════════════════════════════════════════════════
+// DASHBOARD
+// ════════════════════════════════════════════════════════════
+function refreshDashboard(){
+  const emps = getEmployees().filter(e=>e.status==='Active');
+  document.getElementById('kpi-emp').textContent = emps.length;
+
+  // Populate CPF quick reference grid dynamically
+  const now = new Date();
+  const yr = now.getFullYear();
+  const rateSet = getRatesForYear(yr);
+  const p = rateSet.params;
+  document.getElementById('dash-rate-year').textContent = '— ' + rateSet.label;
+  const grid = document.getElementById('dash-cpf-grid');
+  if(grid){
+    const rows = rateSet.rates.map(r =>
+      `<div class="info-box"><strong>${r.age}:</strong> EE ${r.ee}% / ER ${r.er}%<br><small>Total: ${r.ee+r.er}%</small></div>`
+    );
+    rows.push(`<div class="info-box amber"><strong>OW Ceiling:</strong> $${p.owCeiling.toLocaleString()}/mth<br><strong>AW Ceiling:</strong> $${p.awCeiling.toLocaleString()}/yr<br><small>SDL: ${p.sdlRate}% (min $${p.sdlMin}, max $${p.sdlMax})</small></div>`);
+    grid.innerHTML = rows.join('');
+  }
+
+  const runs = getPayrollRuns();
+  const lastRun = runs[runs.length-1];
+  if(lastRun){
+    let gross=0, cpfer=0;
+    lastRun.rows.forEach(r=>{ gross+=r.grossOW+(r.additionalWages||0); cpfer+=r.er; });
+    document.getElementById('kpi-gross').textContent = '$'+fmt(gross);
+    document.getElementById('kpi-cpf-er').textContent = '$'+fmt(cpfer);
+    document.getElementById('kpi-total').textContent = '$'+fmt(lastRun.rows.reduce((s,r)=>s+r.totalEmployerCost,0));
+
+    const ul = document.createElement('ul');
+    ul.style.cssText='list-style:none;';
+    runs.slice(-5).reverse().forEach(r=>{
+      const li = document.createElement('li');
+      li.style.cssText='padding:6px 0;border-bottom:1px solid #eee;font-size:13px;display:flex;justify-content:space-between;';
+      li.innerHTML=`<span>${monthName(r.month)} ${r.year}</span><span class="badge badge-green">Finalised</span>`;
+      ul.appendChild(li);
+    });
+    document.getElementById('dash-payroll-list').innerHTML='';
+    document.getElementById('dash-payroll-list').appendChild(ul);
+  }
+
+  // Pending actions
+  const pending = getExpenses().filter(e=>e.status==='Pending');
+  if(pending.length){
+    document.getElementById('dash-actions').innerHTML=
+      `<div class="info-box amber">⚠️ ${pending.length} expense claim(s) pending approval.</div>`;
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+// EMPLOYEES
+// ════════════════════════════════════════════════════════════
+function renderEmployees(){
+  const emps = getEmployees();
+  const tbody = document.getElementById('emp-tbody');
+  tbody.innerHTML = '';
+  if(!emps.length){
+    tbody.innerHTML = '<tr><td colspan="11" class="text-center" style="color:var(--subtext);padding:24px">No employees yet. Click "+ Add Employee" to get started.</td></tr>';
+    return;
+  }
+  emps.forEach((e,i)=>{
+    const age = calcAge(e.dob)||'—';
+    const cpfCat = isCPFApplicable(e.nationality)&&age!=='—' ? getCPFCategory(age) : 'N/A';
+    const gross = (parseFloat(e.salary)||0)+(parseFloat(e.allowance)||0);
+    const tr = document.createElement('tr');
+    tr.innerHTML=`
+      <td>${e.empid}</td>
+      <td><strong>${e.name}</strong></td>
+      <td style="font-family:monospace">${e.nric}</td>
+      <td>${e.nationality}</td>
+      <td>${age}</td>
+      <td><span class="badge badge-blue">${cpfCat}</span></td>
+      <td class="amount">$${fmt(e.salary)}</td>
+      <td class="amount">$${fmt(e.allowance||0)}</td>
+      <td class="amount"><strong>$${fmt(gross)}</strong></td>
+      <td><span class="badge ${e.status==='Active'?'badge-green':'badge-red'}">${e.status||'Active'}</span></td>
+      <td>
+        <button class="btn btn-sm btn-outline" onclick="editEmployee(${i})">Edit</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteEmployee(${i})" style="margin-left:4px">Del</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function getCPFCategory(age){
+  if(age<=55) return '≤55 yrs';
+  if(age<=60) return '55–60 yrs';
+  if(age<=65) return '60–65 yrs';
+  if(age<=70) return '65–70 yrs';
+  return '>70 yrs';
+}
+
+function openEmpModal(){ document.getElementById('emp-edit-id').value=''; clearEmpForm(); openModal('modal-emp'); }
+function clearEmpForm(){
+  ['f-empid','f-name','f-nric','f-dob','f-dept','f-title','f-start','f-bank','f-bankno'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-salary').value='';
+  document.getElementById('f-allowance').value='0';
+  document.getElementById('f-al').value='14';
+  document.getElementById('f-sl').value='14';
+  document.getElementById('f-nat').value='Singapore Citizen';
+  document.getElementById('f-etype').value='Full-Time';
+}
+
+function editEmployee(i){
+  const e = getEmployees()[i];
+  document.getElementById('emp-edit-id').value=i;
+  document.getElementById('f-empid').value=e.empid;
+  document.getElementById('f-name').value=e.name;
+  document.getElementById('f-nric').value=e.nric;
+  document.getElementById('f-nat').value=e.nationality;
+  document.getElementById('f-dob').value=e.dob;
+  document.getElementById('f-dept').value=e.dept;
+  document.getElementById('f-title').value=e.title;
+  document.getElementById('f-etype').value=e.etype;
+  document.getElementById('f-start').value=e.start;
+  document.getElementById('f-salary').value=e.salary;
+  document.getElementById('f-allowance').value=e.allowance||0;
+  document.getElementById('f-al').value=e.alDays||14;
+  document.getElementById('f-sl').value=e.slDays||14;
+  document.getElementById('f-bank').value=e.bank||'';
+  document.getElementById('f-bankno').value=e.bankno||'';
+  openModal('modal-emp');
+}
+
+function saveEmployee(){
+  const emps = getEmployees();
+  const emp = {
+    empid: v('f-empid'), name: v('f-name'), nric: v('f-nric'),
+    nationality: v('f-nat'), dob: v('f-dob'), dept: v('f-dept'),
+    title: v('f-title'), etype: v('f-etype'), start: v('f-start'),
+    salary: parseFloat(v('f-salary'))||0, allowance: parseFloat(v('f-allowance'))||0,
+    alDays: parseInt(v('f-al'))||14, slDays: parseInt(v('f-sl'))||14,
+    bank: v('f-bank'), bankno: v('f-bankno'), status:'Active'
+  };
+  if(!emp.name||!emp.salary){ alert('Name and salary are required.'); return; }
+  const editId = document.getElementById('emp-edit-id').value;
+  if(editId!=='') emps[parseInt(editId)] = emp; else emps.push(emp);
+  setData('employees', emps);
+  closeModal('modal-emp');
+  renderEmployees();
+}
+
+function deleteEmployee(i){
+  if(!confirm('Delete this employee?')) return;
+  const emps = getEmployees(); emps.splice(i,1); setData('employees',emps); renderEmployees();
+}
+
+// ════════════════════════════════════════════════════════════
+// PAYROLL
+// ════════════════════════════════════════════════════════════
+function loadPayrollTable(){
+  const emps = getEmployees().filter(e=>e.status==='Active');
+  if(!emps.length){ alert('Add employees first.'); return; }
+  const month = parseInt(v('pay-month')), year = parseInt(v('pay-year'));
+  const workdays = parseInt(v('pay-workdays'))||22;
+  const tbody = document.getElementById('payroll-input-tbody');
+  tbody.innerHTML='';
+
+  emps.forEach((emp,i)=>{
+    // Pre-fill approved expenses for this month
+    const expenses = getExpenses().filter(e=>e.empIdx===i&&e.status==='Approved');
+    const expAmt = expenses.reduce((s,e)=>s+parseFloat(e.amount),0);
+
+    // Unpaid leave already recorded
+    const leaves = getLeave().filter(l=>{
+      if(l.empIdx!==i||l.paid!=='Unpaid') return false;
+      const d = new Date(l.startDate);
+      return d.getMonth()+1===month && d.getFullYear()===year;
+    });
+    const unpaidDays = leaves.reduce((s,l)=>s+parseFloat(l.days),0);
+
+    const tr = document.createElement('tr');
+    tr.dataset.empIdx = i;
+    const grossOW = emp.salary + (emp.allowance||0);
+    tr.innerHTML=`
+      <td><strong>${emp.name}</strong><br><small style="color:var(--subtext)">${emp.empid}</small></td>
+      <td class="amount">$${fmt(emp.salary)}</td>
+      <td class="amount">$${fmt(emp.allowance||0)}</td>
+      <td><input type="number" value="${unpaidDays}" min="0" max="${workdays}" step="0.5" style="width:70px;padding:5px;border:1px solid var(--border);border-radius:4px" oninput="recalcRow(this)" class="inp-unpaid"/></td>
+      <td><input type="number" value="0" min="0" step="0.01" style="width:100px;padding:5px;border:1px solid var(--border);border-radius:4px" oninput="recalcRow(this)" class="inp-bonus"/></td>
+      <td><input type="number" value="${expAmt.toFixed(2)}" min="0" step="0.01" style="width:90px;padding:5px;border:1px solid var(--border);border-radius:4px" oninput="recalcRow(this)" class="inp-exp"/></td>
+      <td><input type="number" value="0" min="0" step="0.01" style="width:90px;padding:5px;border:1px solid var(--border);border-radius:4px" oninput="recalcRow(this)" class="inp-ded"/></td>
+      <td class="amount cal-gross"></td>
+      <td class="amount cal-ee"></td>
+      <td class="amount cal-er"></td>
+      <td class="amount cal-sdl"></td>
+      <td class="amount cal-net" style="font-weight:700;color:var(--green)"></td>`;
+    tbody.appendChild(tr);
+    recalcRow(tr.querySelector('.inp-unpaid'));
+  });
+
+  document.getElementById('payroll-table-section').classList.remove('section-hidden');
+
+  // Show which rate set is active
+  const rateInfo = getRatesForYear(month <= 12 ? year : year);
+  const infoEl = document.getElementById('payroll-rate-banner');
+  if(infoEl){
+    const p2 = getParams(year);
+    infoEl.innerHTML = `✅ Using <strong>${rateInfo.label}</strong> — OW ceiling <strong>$${p2.owCeiling.toLocaleString()}</strong>. CPF Board rounding rules applied.`;
+  }
+
+  // Totals footer
+  const tfoot = document.getElementById('payroll-tfoot');
+  tfoot.innerHTML = `<tr style="background:var(--dark-blue);color:#fff;font-weight:700">
+    <td colspan="7" style="padding:9px 12px">TOTALS</td>
+    <td class="amount" id="tot-gross" style="padding:9px 12px;color:#fff"></td>
+    <td class="amount" id="tot-ee" style="padding:9px 12px;color:#fff"></td>
+    <td class="amount" id="tot-er" style="padding:9px 12px;color:#fff"></td>
+    <td class="amount" id="tot-sdl" style="padding:9px 12px;color:#fff"></td>
+    <td class="amount" id="tot-net" style="padding:9px 12px;color:var(--amber)"></td>
+  </tr>`;
+  updateTotals();
+}
+
+function recalcRow(input){
+  const tr = input.closest('tr');
+  const i = parseInt(tr.dataset.empIdx);
+  const emps = getEmployees();
+  const emp = emps[i];
+  const workdays = parseInt(v('pay-workdays'))||22;
+  const year = parseInt(v('pay-year')) || new Date().getFullYear();
+  const grossOW0 = emp.salary + (emp.allowance||0);
+  const unpaid = parseFloat(tr.querySelector('.inp-unpaid').value)||0;
+  const bonus = parseFloat(tr.querySelector('.inp-bonus').value)||0;
+  const exp = parseFloat(tr.querySelector('.inp-exp').value)||0;
+  const ded = parseFloat(tr.querySelector('.inp-ded').value)||0;
+
+  const dailyRate = grossOW0 / workdays;
+  const unpaidDeduct = dailyRate * unpaid;
+  const grossOW = Math.max(0, grossOW0 - unpaidDeduct);
+
+  const cpf = calcCPF(emp, grossOW, bonus, year);
+  const sdl = calcSDL(grossOW + bonus, year);
+  const netPay = grossOW + bonus + exp - cpf.ee - ded;
+
+  tr.querySelector('.cal-gross').textContent = '$'+fmt(grossOW+bonus);
+  tr.querySelector('.cal-ee').textContent = '$'+fmt(cpf.ee);
+  tr.querySelector('.cal-er').textContent = '$'+fmt(cpf.er);
+  tr.querySelector('.cal-sdl').textContent = '$'+fmt(sdl);
+  tr.querySelector('.cal-net').textContent = '$'+fmt(netPay);
+  updateTotals();
+}
+
+function updateTotals(){
+  const rows = document.querySelectorAll('#payroll-input-tbody tr');
+  let gross=0, ee=0, er=0, sdl=0, net=0;
+  rows.forEach(tr=>{
+    const parse = sel => parseFloat((tr.querySelector(sel)||{}).textContent?.replace(/[$,]/g,'')||0);
+    gross += parse('.cal-gross');
+    ee    += parse('.cal-ee');
+    er    += parse('.cal-er');
+    sdl   += parse('.cal-sdl');
+    net   += parse('.cal-net');
+  });
+  const set = (id,v) => { const el=document.getElementById(id); if(el) el.textContent='$'+fmt(v); };
+  set('tot-gross',gross); set('tot-ee',ee); set('tot-er',er); set('tot-sdl',sdl); set('tot-net',net);
+}
+}
+
+function finalisePayroll(){
+  const month = parseInt(v('pay-month')), year = parseInt(v('pay-year'));
+  const workdays = parseInt(v('pay-workdays'))||22;
+  const emps = getEmployees();
+  const tbody = document.getElementById('payroll-input-tbody');
+  const rows = [];
+
+  tbody.querySelectorAll('tr').forEach(tr=>{
+    const i = parseInt(tr.dataset.empIdx);
+    const emp = emps[i];
+    const grossOW0 = emp.salary+(emp.allowance||0);
+    const unpaid = parseFloat(tr.querySelector('.inp-unpaid').value)||0;
+    const bonus = parseFloat(tr.querySelector('.inp-bonus').value)||0;
+    const exp = parseFloat(tr.querySelector('.inp-exp').value)||0;
+    const ded = parseFloat(tr.querySelector('.inp-ded').value)||0;
+    const dailyRate = grossOW0/workdays;
+    const unpaidDeduct = dailyRate*unpaid;
+    const grossOW = Math.max(0, grossOW0-unpaidDeduct);
+    const cpf = calcCPF(emp, grossOW, bonus);
+    const sdl = calcSDL(grossOW+bonus);
+    const netPay = grossOW+bonus+exp-cpf.ee-ded;
+    const totalEmployerCost = grossOW+bonus+cpf.er+sdl;
+    rows.push({ empIdx:i, empid:emp.empid, name:emp.name, basicSalary:emp.salary,
+      allowance:emp.allowance||0, unpaidDays:unpaid, unpaidDeduct,
+      grossOW, additionalWages:bonus, expenses:exp, otherDed:ded,
+      ee:cpf.ee, er:cpf.er, sdl, netPay, totalEmployerCost });
+  });
+
+  const runs = getPayrollRuns();
+  const existingIdx = runs.findIndex(r=>r.month===month&&r.year===year);
+  const run = { month, year, workdays, rows, finalisedAt: new Date().toISOString() };
+  if(existingIdx>=0) runs[existingIdx]=run; else runs.push(run);
+  setData('payroll_runs', runs);
+  alert(`✅ Payroll for ${monthName(month)} ${year} finalised and saved!`);
+  refreshDashboard();
+}
+
+// ════════════════════════════════════════════════════════════
+// PAYSLIPS
+// ════════════════════════════════════════════════════════════
+function populatePayslipSelects(){
+  const emps = getEmployees();
+  const sel = document.getElementById('slip-emp');
+  sel.innerHTML = emps.map((e,i)=>`<option value="${i}">${e.name} (${e.empid})</option>`).join('');
+  // Set current month
+  const now = new Date();
+  document.getElementById('slip-month').value = now.getMonth()+1;
+  document.getElementById('slip-year').value = now.getFullYear();
+}
+
+function generatePayslip(){
+  const empIdx = parseInt(v('slip-emp'));
+  const month = parseInt(v('slip-month'));
+  const year = parseInt(v('slip-year'));
+  const emp = getEmployees()[empIdx];
+  const runs = getPayrollRuns();
+  const run = runs.find(r=>r.month===month&&r.year===year);
+  const co = getCompany();
+
+  if(!emp){ alert('Select an employee.'); return; }
+  if(!run){ alert(`No finalised payroll found for ${monthName(month)} ${year}. Please run payroll first.`); return; }
+  const row = run.rows.find(r=>r.empIdx===empIdx);
+  if(!row){ alert('Employee not found in this payroll run.'); return; }
+
+  const html = `
+  <div class="payslip" id="payslip-print">
+    <div class="payslip-header">
+      <div>
+        <div class="payslip-company">${co.name||'Your Company Pte. Ltd.'}</div>
+        <div style="font-size:12px;color:var(--subtext);margin-top:4px">${co.uen?'UEN: '+co.uen:''}</div>
+        <div style="font-size:12px;color:var(--subtext)">${co.address||''}</div>
+      </div>
+      <div>
+        <div class="payslip-title">PAYSLIP</div>
+        <div style="font-size:13px;text-align:right;margin-top:4px;color:var(--subtext)">${monthName(month)} ${year}</div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="gap:16px;margin-bottom:20px;font-size:13px">
+      <div>
+        <div style="font-weight:700;margin-bottom:6px">EMPLOYEE DETAILS</div>
+        <table style="width:100%;font-size:12px">
+          <tr><td style="color:var(--subtext);width:45%">Name</td><td><strong>${emp.name}</strong></td></tr>
+          <tr><td style="color:var(--subtext)">Employee ID</td><td>${emp.empid}</td></tr>
+          <tr><td style="color:var(--subtext)">NRIC/FIN</td><td>${emp.nric}</td></tr>
+          <tr><td style="color:var(--subtext)">Department</td><td>${emp.dept}</td></tr>
+          <tr><td style="color:var(--subtext)">Designation</td><td>${emp.title}</td></tr>
+        </table>
+      </div>
+      <div>
+        <div style="font-weight:700;margin-bottom:6px">PAYMENT INFO</div>
+        <table style="width:100%;font-size:12px">
+          <tr><td style="color:var(--subtext);width:45%">Pay Period</td><td><strong>${monthName(month)} ${year}</strong></td></tr>
+          <tr><td style="color:var(--subtext)">Bank</td><td>${emp.bank||'—'}</td></tr>
+          <tr><td style="color:var(--subtext)">Account No.</td><td>${emp.bankno||'—'}</td></tr>
+          <tr><td style="color:var(--subtext)">Nationality</td><td>${emp.nationality}</td></tr>
+          <tr><td style="color:var(--subtext)">CPF Category</td><td>${isCPFApplicable(emp.nationality)?getCPFCategory(calcAge(emp.dob)):'N/A'}</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="payslip-section">
+      <div class="payslip-section-title">EARNINGS</div>
+      <div class="payslip-row"><span>Basic Salary</span><span>$${fmt(row.basicSalary)}</span></div>
+      ${row.allowance>0?`<div class="payslip-row"><span>Fixed Allowance</span><span>$${fmt(row.allowance)}</span></div>`:''}
+      ${row.unpaidDays>0?`<div class="payslip-row"><span>Less: Unpaid Leave (${row.unpaidDays} day${row.unpaidDays!==1?'s':''})</span><span style="color:var(--red)">-$${fmt(row.unpaidDeduct)}</span></div>`:''}
+      ${row.additionalWages>0?`<div class="payslip-row"><span>Bonus / Additional Wages</span><span>$${fmt(row.additionalWages)}</span></div>`:''}
+      ${row.expenses>0?`<div class="payslip-row"><span>Expense Reimbursement</span><span>$${fmt(row.expenses)}</span></div>`:''}
+      <div class="payslip-total"><span>GROSS WAGES</span><span>$${fmt(row.grossOW+(row.additionalWages||0)+(row.expenses||0))}</span></div>
+    </div>
+
+    <div class="payslip-section" style="margin-top:12px">
+      <div class="payslip-section-title">DEDUCTIONS</div>
+      <div class="payslip-row"><span>Employee CPF Contribution</span><span style="color:var(--red)">-$${fmt(row.ee)}</span></div>
+      ${row.otherDed>0?`<div class="payslip-row"><span>Other Deductions</span><span style="color:var(--red)">-$${fmt(row.otherDed)}</span></div>`:''}
+      <div class="payslip-total"><span>TOTAL DEDUCTIONS</span><span>$${fmt(row.ee+(row.otherDed||0))}</span></div>
+    </div>
+
+    <div style="margin-top:12px">
+      <div class="payslip-net"><span>NET PAY</span><span>$${fmt(row.netPay)}</span></div>
+    </div>
+
+    <div style="margin-top:16px;font-size:11px;color:var(--subtext);border-top:1px solid #eee;padding-top:12px">
+      <strong>Employer CPF Contribution:</strong> $${fmt(row.er)} &nbsp;|&nbsp;
+      <strong>SDL:</strong> $${fmt(row.sdl)} &nbsp;|&nbsp;
+      <strong>Total Employer Cost:</strong> $${fmt(row.totalEmployerCost)}
+      <br><br>
+      This payslip is computer-generated and is valid without signature. &nbsp;•&nbsp; ${co.name||'Your Company Pte. Ltd.'} &nbsp;•&nbsp; ${monthName(month)} ${year}
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:16px;justify-content:center">
+    <button class="btn btn-primary" onclick="window.print()">🖨️ Print Payslip</button>
+  </div>`;
+
+  document.getElementById('payslip-output').innerHTML = html;
+}
+
+// ════════════════════════════════════════════════════════════
+// LEAVE
+// ════════════════════════════════════════════════════════════
+function renderLeave(){
+  const emps = getEmployees();
+  const leaves = getLeave();
+  const year = new Date().getFullYear();
+
+  // Balances table
+  const tbody = document.getElementById('leave-tbody');
+  tbody.innerHTML='';
+  emps.forEach((emp,i)=>{
+    const empLeaves = leaves.filter(l=>l.empIdx===i&&new Date(l.startDate).getFullYear()===year);
+    const alTaken = empLeaves.filter(l=>l.type==='Annual Leave'&&l.paid==='Paid').reduce((s,l)=>s+l.days,0);
+    const slTaken = empLeaves.filter(l=>l.type==='Sick Leave').reduce((s,l)=>s+l.days,0);
+    const alBal = (emp.alDays||14)-alTaken;
+    const slBal = (emp.slDays||14)-slTaken;
+    const tr = document.createElement('tr');
+    tr.innerHTML=`
+      <td><strong>${emp.name}</strong></td>
+      <td class="text-center">${emp.alDays||14}</td>
+      <td class="text-center">${alTaken}</td>
+      <td class="text-center"><span class="badge ${alBal<3?'badge-red':alBal<7?'badge-amber':'badge-green'}">${alBal}</span></td>
+      <td class="text-center">${emp.slDays||14}</td>
+      <td class="text-center">${slTaken}</td>
+      <td class="text-center"><span class="badge ${slBal<3?'badge-red':'badge-green'}">${slBal}</span></td>`;
+    tbody.appendChild(tr);
+  });
+
+  // History
+  const htbody = document.getElementById('leave-history-tbody');
+  htbody.innerHTML='';
+  if(!leaves.length){
+    htbody.innerHTML='<tr><td colspan="8" class="text-center" style="color:var(--subtext);padding:16px">No leave records yet.</td></tr>';
+    return;
+  }
+  leaves.slice().reverse().forEach(l=>{
+    const emp = emps[l.empIdx];
+    const tr = document.createElement('tr');
+    tr.innerHTML=`
+      <td>${l.recordedAt||''}</td>
+      <td>${emp?emp.name:'—'}</td>
+      <td>${l.type}</td>
+      <td class="text-center">${l.days}</td>
+      <td>${l.startDate}</td>
+      <td>${l.endDate}</td>
+      <td><span class="badge ${l.paid==='Paid'?'badge-green':'badge-red'}">${l.paid}</span></td>
+      <td>${l.notes||''}</td>`;
+    htbody.appendChild(tr);
+  });
+}
+
+function openLeaveModal(){
+  populateEmpSelect('lv-emp');
+  openModal('modal-leave');
+}
+
+function saveLeave(){
+  const lv = {
+    empIdx: parseInt(v('lv-emp')), type: v('lv-type'),
+    startDate: v('lv-start'), endDate: v('lv-end'),
+    days: parseFloat(v('lv-days'))||1, paid: v('lv-paid'),
+    notes: v('lv-notes'), recordedAt: new Date().toLocaleDateString('en-SG')
+  };
+  if(!lv.startDate||!lv.days){ alert('Start date and days are required.'); return; }
+  const leaves = getLeave(); leaves.push(lv); setData('leave_records', leaves);
+  closeModal('modal-leave'); renderLeave();
+}
+
+// ════════════════════════════════════════════════════════════
+// EXPENSES
+// ════════════════════════════════════════════════════════════
+function renderExpenses(){
+  const emps = getEmployees();
+  const exps = getExpenses();
+  const tbody = document.getElementById('exp-tbody');
+  tbody.innerHTML='';
+  if(!exps.length){
+    tbody.innerHTML='<tr><td colspan="7" class="text-center" style="color:var(--subtext);padding:16px">No expense claims yet.</td></tr>';
+    return;
+  }
+  exps.slice().reverse().forEach((e,ri)=>{
+    const i = exps.length-1-ri;
+    const emp = emps[e.empIdx];
+    const tr = document.createElement('tr');
+    tr.innerHTML=`
+      <td>${e.date}</td>
+      <td>${emp?emp.name:'—'}</td>
+      <td>${e.category}</td>
+      <td>${e.description}</td>
+      <td class="amount">$${fmt(e.amount)}</td>
+      <td><span class="badge ${e.status==='Approved'?'badge-green':e.status==='Rejected'?'badge-red':'badge-amber'}">${e.status}</span></td>
+      <td>
+        ${e.status==='Pending'?`<button class="btn btn-sm btn-success" onclick="approveExp(${i})">✓ Approve</button>
+        <button class="btn btn-sm btn-danger" style="margin-left:4px" onclick="rejectExp(${i})">✗ Reject</button>`:''}
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function openExpenseModal(){ populateEmpSelect('ex-emp'); document.getElementById('ex-date').value=new Date().toISOString().split('T')[0]; openModal('modal-expense'); }
+
+function saveExpense(){
+  const ex = {
+    empIdx: parseInt(v('ex-emp')), date: v('ex-date'),
+    category: v('ex-cat'), description: v('ex-desc'),
+    amount: parseFloat(v('ex-amount'))||0, status:'Pending'
+  };
+  if(!ex.amount){ alert('Amount is required.'); return; }
+  const exps = getExpenses(); exps.push(ex); setData('expenses', exps);
+  closeModal('modal-expense'); renderExpenses();
+}
+
+function approveExp(i){ const e=getExpenses(); e[i].status='Approved'; setData('expenses',e); renderExpenses(); }
+function rejectExp(i){ const e=getExpenses(); e[i].status='Rejected'; setData('expenses',e); renderExpenses(); }
+
+// ════════════════════════════════════════════════════════════
+// CPF PAGE
+// ════════════════════════════════════════════════════════════
+function renderCPFPage(){
+  const yr = parseInt(v('cpf-year-sel')) || new Date().getFullYear();
+  const rates = getCPFRates(yr);
+  const p = getParams(yr);
+  const tbody = document.getElementById('cpf-tbody');
+  tbody.innerHTML='';
+  rates.forEach((r,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML=`
+      <td><strong>${r.age}</strong></td>
+      <td><input type="number" id="cpf-ee-${i}" value="${r.ee}" step="0.5" style="width:80px;padding:5px;border:1px solid var(--border);border-radius:4px"/></td>
+      <td><input type="number" id="cpf-er-${i}" value="${r.er}" step="0.5" style="width:80px;padding:5px;border:1px solid var(--border);border-radius:4px"/></td>
+      <td id="cpf-tot-${i}">${r.ee+r.er}%</td>
+      <td>${r.note}</td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('ow-ceiling').value = p.owCeiling;
+  document.getElementById('aw-ceiling').value = p.awCeiling;
+  document.getElementById('sdl-rate').value = p.sdlRate;
+  document.getElementById('sdl-min').value = p.sdlMin;
+  document.getElementById('sdl-max').value = p.sdlMax;
+  // Show which built-in rate set is active
+  const rateInfo = getRatesForYear(yr);
+  const infoEl = document.getElementById('cpf-active-info');
+  if(infoEl) infoEl.textContent = 'Active built-in rates: ' + rateInfo.label;
+}
+
+function saveCPFRates(){
+  const yr = parseInt(v('cpf-year-sel')) || new Date().getFullYear();
+  const rates = getCPFRates(yr);
+  rates.forEach((_,i)=>{
+    rates[i].ee = parseFloat(document.getElementById(`cpf-ee-${i}`).value)||0;
+    rates[i].er = parseFloat(document.getElementById(`cpf-er-${i}`).value)||0;
+  });
+  setData('cpf_rates_override_' + yr, rates);
+  alert('CPF rates saved for ' + yr + '! These override the built-in rates for this year.');
+}
+
+function saveStatParams(){
+  const yr = parseInt(v('cpf-year-sel')) || new Date().getFullYear();
+  const p = { owCeiling:parseFloat(v('ow-ceiling')), awCeiling:parseFloat(v('aw-ceiling')),
+    sdlRate:parseFloat(v('sdl-rate')), sdlMin:parseFloat(v('sdl-min')), sdlMax:parseFloat(v('sdl-max')) };
+  setData('stat_params_override_' + yr, p);
+  alert('Parameters saved for ' + yr + '!');
+}
+
+// ════════════════════════════════════════════════════════════
+// COMPANY
+// ════════════════════════════════════════════════════════════
+function loadCompanyForm(){
+  const co = getCompany();
+  document.getElementById('co-name').value = co.name||'';
+  document.getElementById('co-uen').value = co.uen||'';
+  document.getElementById('co-address').value = co.address||'';
+  document.getElementById('co-email').value = co.email||'';
+}
+function saveCompany(){
+  setData('company',{ name:v('co-name'), uen:v('co-uen'), address:v('co-address'), email:v('co-email') });
+  alert('Company details saved!');
+}
+
+// ════════════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════════════
+function v(id){ return document.getElementById(id).value; }
+function fmt(n){ return parseFloat(n||0).toLocaleString('en-SG',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function monthName(m){ return ['','January','February','March','April','May','June','July','August','September','October','November','December'][m]; }
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+function populateEmpSelect(selId){
+  const sel = document.getElementById(selId);
+  sel.innerHTML = getEmployees().map((e,i)=>`<option value="${i}">${e.name} (${e.empid})</option>`).join('');
+}
+
+// Init on DOM ready
+document.addEventListener('DOMContentLoaded', function(){
+
+  // Close modal on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(el=>{
+    el.addEventListener('click', e=>{ if(e.target===el) el.classList.remove('open'); });
+  });
+
+  // Set current month in payroll page
+  const now = new Date();
+  document.getElementById('pay-month').value = now.getMonth()+1;
+  document.getElementById('pay-year').value = now.getFullYear();
+  document.getElementById('topbar-period').textContent = monthName(now.getMonth()+1)+' '+now.getFullYear();
+
+  refreshDashboard();
+});
+</script>
+</body>
+</html>
